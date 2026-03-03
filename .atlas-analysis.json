@@ -1,0 +1,100 @@
+{
+  "projectType": "cli-tool",
+  "projectName": "FastPack",
+  "projectDescription": "Texture atlas packer with native GUI and CLI, designed as an open-source replacement for TexturePacker",
+  "theme": "aspen",
+  "primaryColor": "#FF6B35",
+  "lightColor": "#FFA07A",
+  "darkColor": "#CC5529",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/gui",
+              "guides/cli",
+              "guides/project-file"
+            ]
+          },
+          {
+            "group": "Packing",
+            "pages": [
+              "packing/algorithms",
+              "packing/trimming",
+              "packing/extrude",
+              "packing/multipack",
+              "packing/multi-resolution"
+            ]
+          },
+          {
+            "group": "Export Formats",
+            "pages": [
+              "formats/json-hash",
+              "formats/json-array",
+              "formats/phaser3",
+              "formats/pixijs"
+            ]
+          },
+          {
+            "group": "Features",
+            "pages": [
+              "features/alias-detection",
+              "features/pivot-points",
+              "features/ninepatch",
+              "features/pixel-format",
+              "features/sprite-splitter"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "CLI Commands",
+            "pages": [
+              "api/pack",
+              "api/watch",
+              "api/init",
+              "api/split"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "api/config-reference"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "MaxRects, Grid, and Basic packing algorithms",
+    "Multiple trim modes including polygon convex hull",
+    "Export to JSON Hash, JSON Array, Phaser3, and PixiJS formats",
+    "Native GUI with real-time preview and watch mode",
+    "Multi-resolution scale variants with per-variant suffix",
+    "Alias detection for deduplicating pixel-identical sprites",
+    "Sprite extrusion and rotation support",
+    "Multiple texture formats: PNG, JPEG, WebP, DXT1/DXT5"
+  ],
+  "publicApiSurface": [
+    "fastpack pack - Pack sprites into texture atlas",
+    "fastpack watch - Watch and repack on file changes",
+    "fastpack init - Generate default project file",
+    "fastpack split - Extract sprites from atlas",
+    "fastpack (GUI) - Launch native GUI application"
+  ]
+}
