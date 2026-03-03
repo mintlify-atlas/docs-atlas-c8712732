@@ -1,0 +1,191 @@
+---
+title: "JSON Array"
+description: "TexturePacker-compatible JSON format with sprite frames as an array"
+---
+
+The JSON Array format writes atlas metadata in the same structure as JSON Hash, but `frames` is a JSON array rather than an object. Each entry carries a `filename` field holding the sprite ID instead of using the sprite ID as an object key.
+
+Use this format when your runtime iterates frames in order, or when a flat array is more convenient than a keyed object.
+
+## Usage
+
+<Tabs>
+  <Tab title="CLI">
+    ```bash
+    fastpack pack sprites/ --data-format json-array
+    ```
+  </Tab>
+  <Tab title="Project file">
+    ```toml
+    [output]
+    data_format = "json_array"
+    ```
+  </Tab>
+</Tabs>
+
+## Output format
+
+Output for a two-sprite atlas:
+
+<CodeGroup>
+```json atlas.json
+{
+  "frames": [
+    {
+      "filename": "player/idle",
+      "frame": { "x": 2, "y": 2, "w": 64, "h": 96 },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": { "x": 4, "y": 0, "w": 64, "h": 96 },
+      "sourceSize": { "w": 72, "h": 96 }
+    },
+    {
+      "filename": "ui/button",
+      "frame": { "x": 68, "y": 2, "w": 48, "h": 32 },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": { "x": 0, "y": 0, "w": 48, "h": 32 },
+      "sourceSize": { "w": 48, "h": 32 }
+    }
+  ],
+  "meta": {
+    "app": "FastPack",
+    "version": "1.0",
+    "image": "atlas.png",
+    "format": "RGBA8888",
+    "size": { "w": 256, "h": 128 },
+    "scale": "1"
+  }
+}
+```
+</CodeGroup>
+
+### With alias detection
+
+When alias detection is on, duplicate sprites carry an `aliasOf` field pointing at the original sprite's ID. The `frame` rect is still valid — it points to the same atlas region.
+
+```json
+{
+  "filename": "enemies/goblin",
+  "frame": { "x": 2, "y": 2, "w": 32, "h": 32 },
+  "rotated": false,
+  "trimmed": false,
+  "spriteSourceSize": { "x": 0, "y": 0, "w": 32, "h": 32 },
+  "sourceSize": { "w": 32, "h": 32 },
+  "aliasOf": "enemies/orc"
+}
+```
+
+## Schema reference
+
+### Frame object
+
+<ResponseField name="filename" type="string" required>
+  Sprite ID (source path relative to sprite root, without extension)
+</ResponseField>
+
+<ResponseField name="frame" type="object" required>
+  Rectangle in the atlas texture
+  
+  <ResponseField name="x" type="number">
+    X position in pixels
+  </ResponseField>
+  
+  <ResponseField name="y" type="number">
+    Y position in pixels
+  </ResponseField>
+  
+  <ResponseField name="w" type="number">
+    Width in pixels
+  </ResponseField>
+  
+  <ResponseField name="h" type="number">
+    Height in pixels
+  </ResponseField>
+</ResponseField>
+
+<ResponseField name="rotated" type="boolean" required>
+  `true` when the sprite was rotated 90° clockwise to fit
+</ResponseField>
+
+<ResponseField name="trimmed" type="boolean" required>
+  `true` when the sprite was packed with trim mode enabled
+</ResponseField>
+
+<ResponseField name="spriteSourceSize" type="object" required>
+  Frame's position and size relative to the original source image
+  
+  <ResponseField name="x" type="number">
+    X offset from original image
+  </ResponseField>
+  
+  <ResponseField name="y" type="number">
+    Y offset from original image
+  </ResponseField>
+  
+  <ResponseField name="w" type="number">
+    Width in pixels
+  </ResponseField>
+  
+  <ResponseField name="h" type="number">
+    Height in pixels
+  </ResponseField>
+</ResponseField>
+
+<ResponseField name="sourceSize" type="object" required>
+  Full original image dimensions before any trimming
+  
+  <ResponseField name="w" type="number">
+    Original width in pixels
+  </ResponseField>
+  
+  <ResponseField name="h" type="number">
+    Original height in pixels
+  </ResponseField>
+</ResponseField>
+
+<ResponseField name="aliasOf" type="string">
+  Points to the original sprite's ID for pixel-identical duplicates (when alias detection is enabled)
+</ResponseField>
+
+### Meta object
+
+<ResponseField name="meta" type="object" required>
+  Atlas metadata
+  
+  <ResponseField name="app" type="string">
+    Always `"FastPack"`
+  </ResponseField>
+  
+  <ResponseField name="version" type="string">
+    Format version (`"1.0"`)
+  </ResponseField>
+  
+  <ResponseField name="image" type="string">
+    Texture filename
+  </ResponseField>
+  
+  <ResponseField name="format" type="string">
+    Pixel format (e.g., `"RGBA8888"`)
+  </ResponseField>
+  
+  <ResponseField name="size" type="object">
+    Atlas dimensions
+  </ResponseField>
+  
+  <ResponseField name="scale" type="string">
+    Scale factor used during packing
+  </ResponseField>
+</ResponseField>
+
+## TexturePacker compatibility
+
+Matches TexturePacker's JSON Array output. Engines using JSON Hash object-key lookup will not load this format — pick the right variant for your runtime loader.
+
+<Note>
+  Array order matches atlas packing order (largest-area-first). The order is stable across runs on the same input set.
+</Note>
+
+## Technical notes
+
+All field semantics — `frame`, `rotated`, `trimmed`, `spriteSourceSize`, `sourceSize` — match the JSON Hash format. See the [JSON Hash](/formats/json-hash) documentation for detailed field-level descriptions.

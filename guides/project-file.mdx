@@ -1,0 +1,508 @@
+---
+title: .fpsheet project file guide
+description: Complete schema reference for FastPack project files
+---
+
+A `.fpsheet` file is a TOML document that stores all packer settings for a project. Instead of passing flags on every run, write them once to an `.fpsheet` and reference it with `--project`.
+
+## Creating a project file
+
+<Steps>
+  <Step title="Generate default file">
+    ```bash
+    fastpack init
+    ```
+    Creates a `project.fpsheet` in the current directory with all default settings.
+  </Step>
+  <Step title="Customize settings">
+    Edit the file to configure your packing settings.
+  </Step>
+  <Step title="Use in commands">
+    ```bash
+    fastpack pack --project atlas.fpsheet
+    fastpack watch --project atlas.fpsheet
+    ```
+  </Step>
+</Steps>
+
+<Note>
+  CLI flags override project file values when both are provided.
+</Note>
+
+## Full example
+
+```toml
+# Input sources
+[[sources]]
+path   = "sprites"
+filter = "**/*.png"
+
+# Atlas layout
+[layout]
+max_width      = 4096
+max_height     = 4096
+border_padding = 2
+shape_padding  = 2
+allow_rotation = true
+pack_mode      = "best"
+
+# Sprite pre-processing
+[sprites]
+trim_mode      = "trim"
+trim_threshold = 1
+trim_margin    = 0
+extrude        = 0
+detect_aliases = true
+default_pivot  = { x = 0.0, y = 0.0 }
+
+# Output
+[output]
+name                = "atlas"
+directory           = "output"
+texture_format      = "png"
+pixel_format        = "RGBA8888"
+data_format         = "json_hash"
+quality             = 95
+premultiply_alpha   = false
+texture_path_prefix = ""
+
+# Algorithm
+[algorithm]
+type      = "max_rects"
+heuristic = "best_short_side_fit"
+
+# Scale variants
+[[variants]]
+scale      = 1.0
+suffix     = ""
+scale_mode = "smooth"
+
+# Per-sprite overrides
+[[sprite_overrides]]
+id         = "ui/button"
+pivot      = { x = 0.5, y = 0.5 }
+nine_patch = { top = 8, right = 8, bottom = 8, left = 8 }
+```
+
+## Field reference
+
+### `[[sources]]`
+
+Multiple `[[sources]]` blocks are allowed. Each adds a set of sprites to the pack.
+
+<Accordion title="path">
+  Root directory to search. Defaults to `"sprites"`.
+  
+  ```toml
+  [[sources]]
+  path = "assets/sprites"
+  ```
+</Accordion>
+
+<Accordion title="filter">
+  Glob pattern relative to `path`. Defaults to `"**/*.png"`.
+  
+  ```toml
+  [[sources]]
+  path = "sprites"
+  filter = "**/*.{png,jpg}"
+  ```
+</Accordion>
+
+### `[layout]`
+
+Controls atlas dimensions and packing behavior.
+
+<Accordion title="max_width">
+  Maximum atlas width in pixels. Default `4096`.
+  
+  ```toml
+  [layout]
+  max_width = 2048
+  ```
+</Accordion>
+
+<Accordion title="max_height">
+  Maximum atlas height in pixels. Default `4096`.
+  
+  ```toml
+  [layout]
+  max_height = 2048
+  ```
+</Accordion>
+
+<Accordion title="fixed_width">
+  Force an exact width, overriding `max_width`.
+  
+  ```toml
+  [layout]
+  fixed_width = 1024
+  ```
+</Accordion>
+
+<Accordion title="fixed_height">
+  Force an exact height, overriding `max_height`.
+  
+  ```toml
+  [layout]
+  fixed_height = 1024
+  ```
+</Accordion>
+
+<Accordion title="border_padding">
+  Pixels of empty space around the atlas edge. Default `2`.
+  
+  ```toml
+  [layout]
+  border_padding = 4
+  ```
+</Accordion>
+
+<Accordion title="shape_padding">
+  Pixels of empty space between sprites. Default `2`.
+  
+  ```toml
+  [layout]
+  shape_padding = 1
+  ```
+</Accordion>
+
+<Accordion title="allow_rotation">
+  Allow 90° sprite rotation to improve fit. Default `true`.
+  
+  ```toml
+  [layout]
+  allow_rotation = false
+  ```
+</Accordion>
+
+<Accordion title="pack_mode">
+  Packing algorithm effort level:
+  - `"fast"` — Single-pass strip packer; fastest, largest atlas
+  - `"good"` — MaxRects single pass; good density
+  - `"best"` — Width search; densest result (default)
+  
+  ```toml
+  [layout]
+  pack_mode = "best"
+  ```
+</Accordion>
+
+<Accordion title="force_square">
+  Constrain atlas to square dimensions. Default `false`.
+  
+  ```toml
+  [layout]
+  force_square = true
+  ```
+</Accordion>
+
+<Accordion title="size_constraint">
+  Valid atlas dimension modes:
+  - `"any_size"` — No constraint (default)
+  - `"pot"` — Power of two
+  - `"multiple_of_4"` — Divisible by 4
+  - `"word_aligned"` — Divisible by 2
+  
+  ```toml
+  [layout]
+  size_constraint = "pot"
+  ```
+</Accordion>
+
+### `[sprites]`
+
+Controls sprite pre-processing.
+
+<Accordion title="trim_mode">
+  How to handle transparent borders:
+  - `"none"` — Pack full image
+  - `"trim"` — Strip borders; store offset (default)
+  - `"crop"` — Crop to opaque region
+  - `"crop_keep_pos"` — Crop with negative offsets
+  - `"polygon"` — Convex hull polygon
+  
+  ```toml
+  [sprites]
+  trim_mode = "trim"
+  ```
+</Accordion>
+
+<Accordion title="trim_threshold">
+  Alpha ≤ this value is treated as transparent. Range 0–255. Default `1`.
+  
+  ```toml
+  [sprites]
+  trim_threshold = 5
+  ```
+</Accordion>
+
+<Accordion title="trim_margin">
+  Transparent pixels kept around the trim edge. Default `0`.
+  
+  ```toml
+  [sprites]
+  trim_margin = 1
+  ```
+</Accordion>
+
+<Accordion title="extrude">
+  Edge pixels to repeat outward before packing. Default `0`.
+  
+  ```toml
+  [sprites]
+  extrude = 2
+  ```
+</Accordion>
+
+<Accordion title="detect_aliases">
+  Deduplicate pixel-identical sprites. Default `true`.
+  
+  ```toml
+  [sprites]
+  detect_aliases = false
+  ```
+</Accordion>
+
+<Accordion title="default_pivot">
+  Fallback pivot for all sprites. Default `{ x = 0.0, y = 0.0 }`.
+  
+  ```toml
+  [sprites]
+  default_pivot = { x = 0.5, y = 0.5 }
+  ```
+</Accordion>
+
+<Accordion title="common_divisor_x and common_divisor_y">
+  Round trimmed dimensions up to the nearest multiple. `0` disables. Default `0`.
+  
+  ```toml
+  [sprites]
+  common_divisor_x = 4
+  common_divisor_y = 4
+  ```
+</Accordion>
+
+### `[output]`
+
+Controls output files and formats.
+
+<Accordion title="name">
+  Base filename without extension. Default `"atlas"`.
+  
+  ```toml
+  [output]
+  name = "game_sprites"
+  ```
+</Accordion>
+
+<Accordion title="directory">
+  Output directory path. Default `"output"`.
+  
+  ```toml
+  [output]
+  directory = "build/assets"
+  ```
+</Accordion>
+
+<Accordion title="texture_format">
+  Image compression format:
+  - `"png"` — Lossless PNG (default)
+  - `"jpg"` — Lossy JPEG; no alpha
+  - `"webp"` — WebP
+  
+  ```toml
+  [output]
+  texture_format = "webp"
+  ```
+</Accordion>
+
+<Accordion title="pixel_format">
+  Pixel encoding. Default `"RGBA8888"`.
+  
+  ```toml
+  [output]
+  pixel_format = "RGB565"
+  ```
+</Accordion>
+
+<Accordion title="data_format">
+  Metadata format:
+  - `"json_hash"` — Generic JSON object (default)
+  - `"json_array"` — JSON array
+  - `"phaser3"` — Phaser 3 format
+  - `"pixijs"` — PixiJS format
+  
+  ```toml
+  [output]
+  data_format = "phaser3"
+  ```
+</Accordion>
+
+<Accordion title="quality">
+  Lossy encoding quality, 0–100. Default `95`.
+  
+  ```toml
+  [output]
+  quality = 85
+  ```
+</Accordion>
+
+<Accordion title="premultiply_alpha">
+  Multiply RGB by alpha before encoding. Default `false`.
+  
+  ```toml
+  [output]
+  premultiply_alpha = true
+  ```
+</Accordion>
+
+<Accordion title="texture_path_prefix">
+  String prepended to texture filenames in data files. Default `""`.
+  
+  ```toml
+  [output]
+  texture_path_prefix = "assets/"
+  ```
+</Accordion>
+
+### `[algorithm]`
+
+Selects and configures the packing algorithm.
+
+<Tabs>
+  <Tab title="MaxRects (default)">
+    ```toml
+    [algorithm]
+    type      = "max_rects"
+    heuristic = "best_short_side_fit"
+    ```
+    
+    Available heuristics:
+    - `best_short_side_fit`
+    - `best_long_side_fit`
+    - `best_area_fit`
+    - `bottom_left_rule`
+    - `contact_point_rule`
+  </Tab>
+  <Tab title="Grid">
+    ```toml
+    [algorithm]
+    type        = "grid"
+    cell_width  = 64
+    cell_height = 64
+    ```
+    
+    Set `cell_width = 0` and `cell_height = 0` to auto-size to the largest sprite.
+  </Tab>
+  <Tab title="Basic">
+    ```toml
+    [algorithm]
+    type = "basic"
+    ```
+    
+    Simple strip packer for testing.
+  </Tab>
+</Tabs>
+
+### `[[variants]]`
+
+Each `[[variants]]` block produces an independent set of output files at the specified scale.
+
+<Accordion title="scale">
+  Scale factor. `0.5` halves dimensions; `2.0` doubles them. Default `1.0`.
+  
+  ```toml
+  [[variants]]
+  scale = 0.5
+  suffix = "@0.5x"
+  ```
+</Accordion>
+
+<Accordion title="suffix">
+  Appended to output filenames before the extension. Empty by default.
+  
+  ```toml
+  [[variants]]
+  scale = 2.0
+  suffix = "@2x"
+  ```
+</Accordion>
+
+<Accordion title="scale_mode">
+  Resampling filter:
+  - `"smooth"` — Lanczos3; high quality (default)
+  - `"fast"` — Nearest-neighbour; crisp pixel art
+  
+  ```toml
+  [[variants]]
+  scale = 2.0
+  scale_mode = "fast"
+  ```
+</Accordion>
+
+### `[[sprite_overrides]]`
+
+Per-sprite metadata overrides.
+
+<Accordion title="id">
+  Sprite ID: relative path without extension, forward-slash separated.
+  
+  ```toml
+  [[sprite_overrides]]
+  id = "ui/button"
+  ```
+</Accordion>
+
+<Accordion title="pivot">
+  Normalized anchor point.
+  
+  ```toml
+  [[sprite_overrides]]
+  id = "player/idle"
+  pivot = { x = 0.5, y = 1.0 }
+  ```
+</Accordion>
+
+<Accordion title="nine_patch">
+  Border widths in source pixels.
+  
+  ```toml
+  [[sprite_overrides]]
+  id = "ui/panel"
+  nine_patch = { top = 8, right = 8, bottom = 8, left = 8 }
+  ```
+</Accordion>
+
+## Multiple variants example
+
+Generate multiple resolution variants in a single pack:
+
+```toml
+# Full resolution
+[[variants]]
+scale = 1.0
+suffix = "@1x"
+scale_mode = "smooth"
+
+# Half resolution for mobile
+[[variants]]
+scale = 0.5
+suffix = "@0.5x"
+scale_mode = "smooth"
+
+# Double resolution for retina displays
+[[variants]]
+scale = 2.0
+suffix = "@2x"
+scale_mode = "smooth"
+```
+
+This produces:
+- `atlas@1x.png` and `atlas@1x.json`
+- `atlas@0.5x.png` and `atlas@0.5x.json`
+- `atlas@2x.png` and `atlas@2x.json`
+
+## TexturePacker compatibility
+
+The `.fpsheet` format is FastPack-specific TOML. TexturePacker uses its own `.tps` XML format. Settings map closely between the two tools but the file formats are not interchangeable.

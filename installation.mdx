@@ -1,0 +1,211 @@
+---
+title: Installation
+description: Install FastPack on Windows, macOS, or Linux using platform-specific installers or cargo
+---
+
+FastPack is available for all major platforms. Choose your preferred installation method below.
+
+## Platform installers
+
+The easiest way to get started is to download the installer for your platform from the [GitHub releases page](https://github.com/Hexeption/FastPack/releases).
+
+<CardGroup cols={2}>
+  <Card title="Windows" icon="windows">
+    Download `fastpack-windows-x86_64.msi`
+  </Card>
+  <Card title="macOS (Apple Silicon)" icon="apple">
+    Download `fastpack-macos-aarch64.dmg`
+  </Card>
+  <Card title="macOS (Intel)" icon="apple">
+    Download `fastpack-macos-x86_64.dmg`
+  </Card>
+  <Card title="Linux" icon="linux">
+    Download `fastpack-linux-x86_64.tar.gz`
+  </Card>
+</CardGroup>
+
+### Windows installation
+
+<Steps>
+  <Step title="Download the MSI installer">
+    Get `fastpack-windows-x86_64.msi` from the [releases page](https://github.com/Hexeption/FastPack/releases)
+  </Step>
+  <Step title="Run the installer">
+    Double-click the `.msi` file and follow the installation wizard
+  </Step>
+  <Step title="Verify installation">
+    Open Command Prompt or PowerShell and run:
+    ```bash
+    fastpack --version
+    ```
+  </Step>
+</Steps>
+
+### macOS installation
+
+<Steps>
+  <Step title="Download the DMG">
+    Download the appropriate DMG for your Mac:
+    - Apple Silicon (M1/M2/M3): `fastpack-macos-aarch64.dmg`
+    - Intel: `fastpack-macos-x86_64.dmg`
+  </Step>
+  <Step title="Install the application">
+    Open the DMG and drag FastPack to your Applications folder
+  </Step>
+  <Step title="Verify installation">
+    Open Terminal and run:
+    ```bash
+    fastpack --version
+    ```
+  </Step>
+</Steps>
+
+<Note>
+  On macOS, you may need to allow the app in System Preferences > Security & Privacy if you see a warning about an unidentified developer.
+</Note>
+
+### Linux installation
+
+<Steps>
+  <Step title="Download the tarball">
+    Get `fastpack-linux-x86_64.tar.gz` from the [releases page](https://github.com/Hexeption/FastPack/releases)
+  </Step>
+  <Step title="Extract the archive">
+    ```bash
+    tar -xzf fastpack-linux-x86_64.tar.gz
+    ```
+  </Step>
+  <Step title="Move to system path">
+    ```bash
+    sudo mv fastpack /usr/local/bin/
+    ```
+  </Step>
+  <Step title="Verify installation">
+    ```bash
+    fastpack --version
+    ```
+  </Step>
+</Steps>
+
+## Install from crates.io
+
+If you have Rust installed, you can install FastPack directly from [crates.io](https://crates.io/crates/fastpack):
+
+```bash
+cargo install fastpack
+```
+
+<Info>
+  FastPack requires Rust 1.85 or later. Update your Rust installation with `rustup update` if needed.
+</Info>
+
+### Advantages of cargo install
+
+- Always get the latest version
+- No need to download platform-specific installers
+- Easy to update with `cargo install fastpack --force`
+- Works on any platform where Rust is available
+
+## Building from source
+
+For development or if you want to build from the latest source:
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/Hexeption/FastPack
+    cd FastPack
+    ```
+  </Step>
+  <Step title="Build with cargo">
+    ```bash
+    cargo build --release -p fastpack
+    ```
+  </Step>
+  <Step title="Find the binary">
+    The compiled binary will be located at:
+    ```
+    target/release/fastpack
+    ```
+  </Step>
+</Steps>
+
+<Warning>
+  Building from source requires Rust 1.85 or later and may take several minutes depending on your system.
+</Warning>
+
+## System requirements
+
+### Minimum requirements
+
+- **Operating system**: Windows 10+, macOS 11+, or modern Linux distribution
+- **RAM**: 2 GB (4 GB recommended for large atlases)
+- **Disk space**: 50 MB for installation
+
+### For building from source
+
+- **Rust**: 1.85 or later
+- **Cargo**: Included with Rust installation
+- **Build tools**: Platform-specific C++ compiler (MSVC on Windows, Clang/GCC on Linux/macOS)
+
+## Verifying your installation
+
+After installation, verify FastPack is working correctly:
+
+```bash
+fastpack --version
+```
+
+You should see output similar to:
+
+```
+fastpack 0.29.3
+```
+
+## Updating FastPack
+
+### Platform installers
+
+Download and install the latest version from the [releases page](https://github.com/Hexeption/FastPack/releases). The new version will replace the old one.
+
+### Cargo installation
+
+Update to the latest version with:
+
+```bash
+cargo install fastpack --force
+```
+
+## Uninstalling
+
+### Windows
+
+Use "Add or Remove Programs" in Windows Settings to uninstall FastPack.
+
+### macOS
+
+Drag FastPack from your Applications folder to the Trash.
+
+### Linux or cargo install
+
+```bash
+# If installed via cargo
+cargo uninstall fastpack
+
+# If installed to /usr/local/bin
+sudo rm /usr/local/bin/fastpack
+```
+
+## Getting help
+
+If you encounter issues during installation:
+
+- Check the [GitHub Issues](https://github.com/Hexeption/FastPack/issues) for known problems
+- Open a new issue if your problem isn't already reported
+- Join the community discussions for help
+
+## Next steps
+
+<Card title="Quick start guide" icon="rocket" href="/quickstart">
+  Now that FastPack is installed, pack your first texture atlas
+</Card>

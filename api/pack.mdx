@@ -1,0 +1,238 @@
+---
+title: fastpack pack
+description: Pack sprites from directories or files into a texture atlas
+---
+
+## Overview
+
+The `pack` command reads sprite images from input directories or files and packs them into optimized texture atlases with accompanying metadata files.
+
+## Basic usage
+
+```bash
+fastpack pack [INPUT...] [OPTIONS]
+```
+
+## Examples
+
+<CodeGroup>
+
+```bash Basic
+fastpack pack sprites/
+```
+
+```bash Multiple inputs
+fastpack pack sprites/ ui/ characters/
+```
+
+```bash Custom output
+fastpack pack sprites/ --output dist/ --name game-atlas
+```
+
+```bash With project file
+fastpack pack --project atlas.fpsheet
+```
+
+```bash Power-of-two atlas
+fastpack pack sprites/ --size-constraint pot --max-width 2048
+```
+
+</CodeGroup>
+
+## Arguments
+
+<ParamField path="INPUT" type="path[]">
+  Input directories or files to search for sprites. When using `--project`, this argument is optional and overrides the project's sources.
+</ParamField>
+
+## Options
+
+### Project
+
+<ParamField path="--project" type="path">
+  Load settings from a `.fpsheet` project file. When specified, most options come from the project file. CLI flags override project settings.
+  
+  See [config-reference](/api/config-reference) for project file format.
+</ParamField>
+
+### Output
+
+<ParamField path="--output" type="path" default="output">
+  Output directory for the generated atlas and data file.
+</ParamField>
+
+<ParamField path="--name" type="string" default="atlas">
+  Base name for output files (without extension). Produces files like `atlas.png` and `atlas.json`.
+</ParamField>
+
+### Layout
+
+<ParamField path="--max-width" type="integer" default="4096">
+  Maximum atlas width in pixels. The packer will try to fit sprites within this constraint.
+</ParamField>
+
+<ParamField path="--max-height" type="integer" default="4096">
+  Maximum atlas height in pixels. The packer will try to fit sprites within this constraint.
+</ParamField>
+
+<ParamField path="--pack-mode" type="enum" default="good">
+  Compression effort level that controls packing algorithm quality and speed.
+  
+  **Values:**
+  - `fast` - Single-pass basic strip packer; fastest, largest atlas
+  - `good` - MaxRects single-pass; good density, moderate speed (default)
+  - `best` - MaxRects width search; densest atlas, slowest
+</ParamField>
+
+<ParamField path="--size-constraint" type="enum" default="any">
+  Constraint applied to atlas dimensions.
+  
+  **Values:**
+  - `any` - No constraint; smallest rectangle that fits (default)
+  - `pot` - Width and height must be powers of two (e.g., 512, 1024, 2048)
+  - `multiple-of-4` - Width and height must each be divisible by 4
+  - `word-aligned` - Width and height must each be divisible by 2
+</ParamField>
+
+<ParamField path="--force-square" type="boolean" default="false">
+  Force the atlas to be square (width == height). Useful for some engines that require square textures.
+</ParamField>
+
+<ParamField path="--allow-rotation" type="boolean" default="true">
+  Allow 90° sprite rotation to improve packing density. Rotation data is included in the output metadata.
+</ParamField>
+
+### Padding
+
+<ParamField path="--border-padding" type="integer" default="2">
+  Transparent pixels added around the atlas edge. Helps prevent texture bleeding at atlas boundaries.
+</ParamField>
+
+<ParamField path="--shape-padding" type="integer" default="2">
+  Transparent gap between adjacent sprites. Helps prevent texture bleeding between sprites.
+</ParamField>
+
+### Trimming
+
+<ParamField path="--trim-mode" type="enum" default="trim">
+  How to strip transparent borders from sprites.
+  
+  **Values:**
+  - `none` - Pack the full image including transparent borders
+  - `trim` - Strip transparent borders; store offset for engine reconstruction (default)
+  - `crop` - Crop tightly to the opaque region
+  - `crop-keep-pos` - Like crop but offsets may be negative to keep original registration
+  - `polygon` - Build convex hull polygon; pack its bounding box
+</ParamField>
+
+<ParamField path="--trim-margin" type="integer" default="0">
+  Pixels of transparent margin to keep around trimmed edges. Useful for effects that need some transparency.
+</ParamField>
+
+<ParamField path="--trim-threshold" type="integer" default="1">
+  Alpha threshold: pixels at or below this value (0-255) are considered transparent during trimming.
+</ParamField>
+
+### Processing
+
+<ParamField path="--extrude" type="integer" default="0">
+  Pixels of border extrusion added to each sprite edge. Edge pixels are repeated outward to prevent texture bleeding.
+</ParamField>
+
+<ParamField path="--detect-aliases" type="boolean" default="true">
+  Deduplicate pixel-identical sprites as aliases. Aliases reference the same atlas region, saving space.
+</ParamField>
+
+<ParamField path="--multipack" type="boolean" default="false">
+  Emit additional sheets when sprites overflow the first atlas. Produces `atlas_1.png`, `atlas_2.png`, etc.
+</ParamField>
+
+### Pivot points
+
+<ParamField path="--pivot-x" type="float">
+  Default pivot X coordinate (0.0-1.0) for all sprites. Requires `--pivot-y`. Value of 0.0 is left edge, 1.0 is right edge.
+</ParamField>
+
+<ParamField path="--pivot-y" type="float">
+  Default pivot Y coordinate (0.0-1.0) for all sprites. Requires `--pivot-x`. Value of 0.0 is top edge, 1.0 is bottom edge.
+</ParamField>
+
+### Scaling
+
+<ParamField path="--scale" type="float" default="1.0">
+  Scale factor applied to output. For example, 0.5 produces a half-resolution atlas, 2.0 produces a double-resolution atlas.
+</ParamField>
+
+<ParamField path="--suffix" type="string" default="">
+  Suffix appended to output filenames before the extension. For example, `@2x` produces `atlas@2x.png`.
+</ParamField>
+
+<ParamField path="--scale-mode" type="enum" default="smooth">
+  Resampling filter used when scaling sprites.
+  
+  **Values:**
+  - `smooth` - Lanczos3 resampling; high quality for general use (default)
+  - `fast` - Nearest-neighbor; crisp pixel art, no blurring
+</ParamField>
+
+### Output formats
+
+<ParamField path="--data-format" type="enum" default="json-hash">
+  Output data format for sprite metadata.
+  
+  **Values:**
+  - `json-hash` - Generic JSON object keyed by sprite name (default)
+  - `json-array` - JSON array of frame objects
+  - `phaser3` - Phaser 3 multi-atlas format
+  - `pixijs` - PixiJS sprite sheet format
+</ParamField>
+
+<ParamField path="--texture-format" type="enum" default="png">
+  Output texture format.
+  
+  **Values:**
+  - `png` - Lossless PNG (default)
+  - `jpeg` - Lossy JPEG; no alpha channel
+  - `webp` - WebP (lossless or lossy depending on pack mode)
+  - `dxt1` - DXT1 / BC1 hardware compression; no per-pixel alpha
+  - `dxt5` - DXT5 / BC3 hardware compression; full alpha channel
+</ParamField>
+
+<ParamField path="--pixel-format" type="enum" default="rgba8888">
+  Pixel bit depth. Floyd-Steinberg dithering is applied when not rgba8888.
+  
+  **Values:**
+  - `rgba8888` - 32-bit RGBA (8 bits per channel); no dithering (default)
+  - `rgb888` - 24-bit RGB (8 bits per channel, alpha forced to 255)
+  - `rgb565` - 16-bit RGB (5-6-5); Floyd-Steinberg dithering applied
+  - `rgba4444` - 16-bit RGBA (4 bits per channel); Floyd-Steinberg dithering applied
+  - `rgba5551` - 16-bit RGBA (5-5-5-1); Floyd-Steinberg dithering; alpha thresholded at 128
+  - `alpha8` - 8-bit alpha only
+</ParamField>
+
+<ParamField path="--premultiply-alpha" type="boolean" default="false">
+  Premultiply RGB channels by alpha before compression. Improves blending quality in some engines.
+</ParamField>
+
+## Output
+
+Successful packing prints atlas statistics:
+
+```
+Packed 147 sprites (23 aliases) → 1024×1024 atlas → output/atlas.png (342.5 KB)
+Saved output/atlas.json (8451 bytes)
+```
+
+If sprites don't fit within constraints:
+
+```
+warning: 12 sprite(s) did not fit and were dropped
+```
+
+Use `--multipack` to emit multiple sheets instead of dropping sprites.
+
+## See also
+
+- [fastpack watch](/api/watch) - Watch mode that repacks on file changes
+- [fastpack init](/api/init) - Create a project file
+- [Configuration reference](/api/config-reference) - Complete .fpsheet format

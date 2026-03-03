@@ -1,0 +1,135 @@
+---
+title: Multi-pack
+description: Split sprites across multiple atlas sheets when they don't fit in one texture
+---
+
+Multipack splits sprites across multiple atlas sheets when they do not all fit within the configured maximum dimensions. Overflow sprites go into additional sheets named with an incrementing index suffix: `atlas.png`, `atlas1.png`, `atlas2.png`, and so on.
+
+Each sheet gets its own data file with the same naming pattern, except when using the Phaser 3 format, which combines all sheets into one JSON file.
+
+## Enable multipack
+
+<CodeGroup>
+```bash CLI
+fastpack pack sprites/ --multipack
+```
+
+```bash With size limits
+fastpack pack sprites/ --multipack --max-width 2048 --max-height 2048
+```
+
+```toml .fpsheet
+[layout]
+max_width = 2048
+max_height = 2048
+```
+</CodeGroup>
+
+<Info>
+  Enable via CLI `--multipack` or set in the project file. When no `--multipack` flag is given on the CLI, packing stops with an error if sprites overflow a single sheet.
+</Info>
+
+## GUI workflow
+
+Open the **Texture** section of the settings panel and check **Multipack**. The project re-packs immediately.
+
+When the result has more than one sheet, all sheets appear side by side in the atlas preview. Pan and zoom apply to the entire group. Each sheet shows a `Sheet N: W×H` label. The sprite list includes frames from all sheets. Clicking a sprite on any sheet selects it.
+
+## Output structure
+
+With 600 sprites that do not fit on a 2048×2048 atlas:
+
+```
+output/
+  atlas.png      # first sheet
+  atlas.json
+  atlas1.png     # overflow sheet
+  atlas1.json
+  atlas2.png     # second overflow sheet
+  atlas2.json
+```
+
+<Note>
+  Sheet index suffixes start at `1` for the second sheet. The first sheet has no suffix.
+</Note>
+
+## Loading multiple sheets
+
+<Tabs>
+  <Tab title="PixiJS">
+    Load each sheet separately:
+
+    ```js
+    await PIXI.Assets.load(['atlas.json', 'atlas1.json', 'atlas2.json']);
+
+    // Use sprites normally
+    const sprite = PIXI.Sprite.from('character.png');
+    ```
+  </Tab>
+  <Tab title="Phaser 3">
+    When using `--data-format phaser3`, all sheets are in one JSON file:
+
+    ```js
+    function preload() {
+      this.load.multiatlas('sprites', 'atlas.json');
+    }
+
+    function create() {
+      this.add.sprite(100, 100, 'sprites', 'character.png');
+    }
+    ```
+  </Tab>
+  <Tab title="Unity">
+    Import each sheet as a separate sprite atlas. Reference sprites by name:
+
+    ```csharp
+    // Unity finds the sprite across all imported atlases
+    Sprite sprite = Resources.Load<Sprite>("character");
+    ```
+  </Tab>
+</Tabs>
+
+## Technical details
+
+Sprites are sorted by area descending and packed into the first sheet. When a sprite does not fit in the remaining space, it becomes the first sprite of the next sheet. Packing continues on the new sheet from the overflow list.
+
+When `--data-format phaser3` is used, only one JSON file is written (named after the first sheet). It contains a `textures` array with one entry per sheet, so `scene.load.multiatlas()` loads all sheets from a single call.
+
+Scale variants each run an independent multipack sequence, producing `atlas@2x.png`, `atlas1@2x.png`, etc. when a suffix is configured.
+
+## Multi-pack with variants
+
+When using [multi-resolution variants](/packing/multi-resolution) with multipack, each variant may produce a different number of sheets:
+
+```
+output/
+  atlas@2x.png       # high-res sheet 1
+  atlas1@2x.png      # high-res sheet 2 (more sheets due to larger sprites)
+  atlas2@2x.png      # high-res sheet 3
+  atlas@2x.json
+  atlas1@2x.json
+  atlas2@2x.json
+
+  atlas@1x.png       # low-res sheet 1
+  atlas1@1x.png      # low-res sheet 2 (fewer sheets, sprites are smaller)
+  atlas@1x.json
+  atlas1@1x.json
+```
+
+<Note>
+  Sheet numbering is independent per variant. The @2x version might need 3 sheets while @1x only needs 2.
+</Note>
+
+## Best practices
+
+- Set `max_width` and `max_height` to match your target platform's texture size limits (commonly 2048×2048 for mobile, 4096×4096 for desktop)
+- Use power-of-two dimensions with `size_constraint = "pot"` for better GPU compatibility
+- Test that your game engine can load multiple atlas files before relying on multipack in production
+
+<Warning>
+  The [Basic packing algorithm](/packing/algorithms#basic) does not support multipack. Use MaxRects or Grid if you need multipack functionality.
+</Warning>
+
+<Info>
+  TexturePacker calls this "Multipack" and uses the same sheet numbering convention. Data files from FastPack load in the same way.
+</Info>

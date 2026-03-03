@@ -1,0 +1,576 @@
+---
+title: Configuration reference
+description: Complete .fpsheet configuration reference
+---
+
+## Overview
+
+A `.fpsheet` file is a TOML document that stores all packer settings for a project. Instead of passing flags on every run, write them once to an `.fpsheet` and reference it with `--project`.
+
+## Creating a project file
+
+Generate a default `.fpsheet` in the current directory:
+
+```bash
+fastpack init
+```
+
+Reference it when packing or watching:
+
+```bash
+fastpack pack --project atlas.fpsheet
+fastpack watch --project atlas.fpsheet
+```
+
+CLI flags override project file values when both are provided.
+
+## Full example
+
+```toml atlas.fpsheet
+# Input sources
+[[sources]]
+path   = "sprites"
+filter = "**/*.png"
+
+# Atlas layout
+[layout]
+max_width      = 4096
+max_height     = 4096
+border_padding = 2
+shape_padding  = 2
+allow_rotation = true
+pack_mode      = "best"
+
+# Sprite pre-processing
+[sprites]
+trim_mode      = "trim"
+trim_threshold = 1
+trim_margin    = 0
+extrude        = 0
+detect_aliases = true
+default_pivot  = { x = 0.0, y = 0.0 }
+
+# Output
+[output]
+name                = "atlas"
+directory           = "output"
+texture_format      = "png"
+pixel_format        = "RGBA8888"
+data_format         = "json_hash"
+quality             = 95
+premultiply_alpha   = false
+texture_path_prefix = ""
+
+# Algorithm
+[algorithm]
+type      = "max_rects"
+heuristic = "best_short_side_fit"
+
+# Scale variants
+[[variants]]
+scale      = 1.0
+suffix     = ""
+scale_mode = "smooth"
+
+# Per-sprite overrides
+[[sprite_overrides]]
+id         = "ui/button"
+pivot      = { x = 0.5, y = 0.5 }
+nine_patch = { top = 8, right = 8, bottom = 8, left = 8 }
+```
+
+## Field reference
+
+### [meta]
+
+<ParamField path="version" type="string" default="1">
+  Project file format version. Current version is `"1"`.
+</ParamField>
+
+### [[sources]]
+
+Multiple `[[sources]]` blocks are allowed. Each adds a set of sprites to the pack.
+
+<ParamField path="path" type="string" default="sprites">
+  Root directory to search for sprite files. Relative to the project file location.
+</ParamField>
+
+<ParamField path="filter" type="string" default="**/*.png">
+  Glob pattern relative to `path`. Matches files to include as sprites.
+  
+  Examples:
+  - `**/*.png` - All PNG files recursively (default)
+  - `*.png` - PNG files in root only
+  - `characters/**/*.png` - PNG files in characters subdirectory
+</ParamField>
+
+#### Example: Multiple sources
+
+```toml
+[[sources]]
+path   = "sprites/characters"
+filter = "**/*.png"
+
+[[sources]]
+path   = "sprites/ui"
+filter = "**/*.png"
+
+[[sources]]
+path   = "sprites/effects"
+filter = "**/*.png"
+```
+
+### [layout]
+
+Controls atlas dimensions and packing algorithm.
+
+<ParamField path="max_width" type="integer" default="4096">
+  Maximum atlas width in pixels. The packer will try to fit sprites within this constraint.
+</ParamField>
+
+<ParamField path="max_height" type="integer" default="4096">
+  Maximum atlas height in pixels. The packer will try to fit sprites within this constraint.
+</ParamField>
+
+<ParamField path="fixed_width" type="integer">
+  Force an exact width, overriding `max_width`. Sprites that don't fit are dropped (or overflow if multipack is enabled).
+</ParamField>
+
+<ParamField path="fixed_height" type="integer">
+  Force an exact height, overriding `max_height`. Sprites that don't fit are dropped (or overflow if multipack is enabled).
+</ParamField>
+
+<ParamField path="border_padding" type="integer" default="2">
+  Pixels of empty space around the atlas edge. Helps prevent texture bleeding at atlas boundaries.
+</ParamField>
+
+<ParamField path="shape_padding" type="integer" default="2">
+  Pixels of empty space between sprites. Helps prevent texture bleeding between adjacent sprites.
+</ParamField>
+
+<ParamField path="allow_rotation" type="boolean" default="true">
+  Allow 90° sprite rotation to improve packing density. Rotation data is included in output metadata.
+</ParamField>
+
+<ParamField path="pack_mode" type="string" default="best">
+  Packing algorithm quality level.
+  
+  **Values:**
+  - `"fast"` - Basic strip packer; fastest, largest atlas
+  - `"good"` - MaxRects single-pass; good density, moderate speed
+  - `"best"` - MaxRects width search; densest atlas, slowest (default)
+</ParamField>
+
+<ParamField path="force_square" type="boolean" default="false">
+  Constrain atlas to square dimensions (width == height). Useful for engines that require square textures.
+</ParamField>
+
+<ParamField path="size_constraint" type="string" default="any_size">
+  Valid atlas dimension modes.
+  
+  **Values:**
+  - `"any_size"` - No constraint; smallest rectangle that fits (default)
+  - `"pot"` - Width and height must be powers of two (e.g., 512, 1024, 2048)
+  - `"multiple_of_4"` - Width and height must each be divisible by 4
+  - `"word_aligned"` - Width and height must each be divisible by 2
+</ParamField>
+
+#### Example: Power-of-two square atlas
+
+```toml
+[layout]
+max_width       = 2048
+max_height      = 2048
+size_constraint = "pot"
+force_square    = true
+```
+
+### [sprites]
+
+Controls sprite pre-processing and trimming.
+
+<ParamField path="trim_mode" type="string" default="trim">
+  How to strip transparent borders from sprites.
+  
+  **Values:**
+  - `"none"` - Pack the full image including transparent borders
+  - `"trim"` - Strip transparent borders; store offset for reconstruction (default)
+  - `"crop"` - Crop tightly to the opaque region
+  - `"crop_keep_pos"` - Like crop but offsets may be negative to preserve registration
+  - `"polygon"` - Build convex hull polygon; pack its bounding box
+</ParamField>
+
+<ParamField path="trim_threshold" type="integer" default="1">
+  Alpha threshold: pixels at or below this value (0-255) are considered transparent during trimming.
+</ParamField>
+
+<ParamField path="trim_margin" type="integer" default="0">
+  Transparent pixels kept around the trim edge. Useful for effects that need some transparency.
+</ParamField>
+
+<ParamField path="extrude" type="integer" default="0">
+  Edge pixels to repeat outward before packing. Helps prevent texture bleeding during filtering.
+</ParamField>
+
+<ParamField path="detect_aliases" type="boolean" default="true">
+  Deduplicate pixel-identical sprites. Aliases reference the same atlas region, saving space.
+</ParamField>
+
+<ParamField path="default_pivot" type="object" default="{ x = 0.0, y = 0.0 }">
+  Fallback pivot point for all sprites. Format: `{ x = float, y = float }` where 0.0 is top/left and 1.0 is bottom/right.
+</ParamField>
+
+<ParamField path="common_divisor_x" type="integer" default="0">
+  Round trimmed width up to the nearest multiple. `0` disables. Useful for alignment requirements.
+</ParamField>
+
+<ParamField path="common_divisor_y" type="integer" default="0">
+  Round trimmed height up to the nearest multiple. `0` disables. Useful for alignment requirements.
+</ParamField>
+
+#### Example: Aggressive trimming
+
+```toml
+[sprites]
+trim_mode      = "trim"
+trim_threshold = 10      # Treat alpha ≤ 10 as transparent
+trim_margin    = 1       # Keep 1px transparent border
+extrude        = 2       # Extrude 2px to prevent bleeding
+```
+
+### [output]
+
+Controls output files and formats.
+
+<ParamField path="name" type="string" default="atlas">
+  Base filename without extension. Produces files like `atlas.png` and `atlas.json`.
+</ParamField>
+
+<ParamField path="directory" type="string" default="output">
+  Output directory path. Relative to the project file location or absolute.
+</ParamField>
+
+<ParamField path="texture_format" type="string" default="png">
+  Output texture format.
+  
+  **Values:**
+  - `"png"` - Lossless PNG (default)
+  - `"jpg"` or `"jpeg"` - Lossy JPEG; no alpha channel
+  - `"webp"` - WebP (lossless or lossy depending on pack mode)
+</ParamField>
+
+<ParamField path="pixel_format" type="string" default="RGBA8888">
+  Pixel encoding. Floyd-Steinberg dithering is applied when not RGBA8888.
+  
+  **Values:**
+  - `"RGBA8888"` - 32-bit RGBA (8 bits per channel); no dithering (default)
+  - `"RGB888"` - 24-bit RGB (8 bits per channel, alpha forced to 255)
+  - `"RGB565"` - 16-bit RGB (5-6-5); dithered
+  - `"RGBA4444"` - 16-bit RGBA (4 bits per channel); dithered
+  - `"RGBA5551"` - 16-bit RGBA (5-5-5-1); dithered, alpha thresholded at 128
+  - `"ALPHA8"` - 8-bit alpha only
+</ParamField>
+
+<ParamField path="data_format" type="string" default="json_hash">
+  Output data format for sprite metadata.
+  
+  **Values:**
+  - `"json_hash"` - Generic JSON object keyed by sprite name (default)
+  - `"json_array"` - JSON array of frame objects
+  - `"phaser3"` - Phaser 3 multi-atlas format
+  - `"pixijs"` - PixiJS sprite sheet format
+</ParamField>
+
+<ParamField path="quality" type="integer" default="95">
+  Lossy encoding quality, 0-100. Applies to JPEG and WebP. Higher values mean better quality and larger files.
+</ParamField>
+
+<ParamField path="premultiply_alpha" type="boolean" default="false">
+  Multiply RGB channels by alpha before encoding. Improves blending quality in some engines.
+</ParamField>
+
+<ParamField path="texture_path_prefix" type="string" default="">
+  String prepended to texture filenames in data files. Useful for CDN URLs or relative paths.
+  
+  Example: `"assets/"` produces `"assets/atlas.png"` in the JSON.
+</ParamField>
+
+#### Example: Optimized mobile output
+
+```toml
+[output]
+name           = "mobile-atlas"
+directory      = "dist/mobile/"
+texture_format = "webp"
+pixel_format   = "RGBA4444"
+quality        = 85
+```
+
+### [algorithm]
+
+Controls the core packing algorithm.
+
+#### MaxRects (default)
+
+<ParamField path="type" type="string" default="max_rects">
+  Set to `"max_rects"` for the MaxRects algorithm.
+</ParamField>
+
+<ParamField path="heuristic" type="string" default="best_short_side_fit">
+  MaxRects heuristic to use.
+  
+  **Values:**
+  - `"best_short_side_fit"` - Minimize leftover short side (default)
+  - `"best_long_side_fit"` - Minimize leftover long side
+  - `"best_area_fit"` - Minimize leftover area
+  - `"bottom_left_rule"` - Pack from bottom-left corner
+  - `"contact_point_rule"` - Maximize edge contact
+</ParamField>
+
+```toml
+[algorithm]
+type      = "max_rects"
+heuristic = "best_short_side_fit"
+```
+
+#### Grid
+
+<ParamField path="type" type="string">
+  Set to `"grid"` for the grid algorithm.
+</ParamField>
+
+<ParamField path="cell_width" type="integer" default="0">
+  Width of each grid cell. `0` auto-sizes to the largest sprite width.
+</ParamField>
+
+<ParamField path="cell_height" type="integer" default="0">
+  Height of each grid cell. `0` auto-sizes to the largest sprite height.
+</ParamField>
+
+```toml
+[algorithm]
+type        = "grid"
+cell_width  = 64
+cell_height = 64
+```
+
+#### Basic
+
+<ParamField path="type" type="string">
+  Set to `"basic"` for the basic strip packer.
+</ParamField>
+
+```toml
+[algorithm]
+type = "basic"
+```
+
+### [[variants]]
+
+Each `[[variants]]` block produces an independent set of output files at the specified scale. This enables multi-resolution atlases for different display densities.
+
+<ParamField path="scale" type="float" default="1.0">
+  Scale factor. `0.5` halves all sprite dimensions; `2.0` doubles them.
+</ParamField>
+
+<ParamField path="suffix" type="string" default="">
+  Appended to output filenames before the extension. For example, `"@2x"` produces `atlas@2x.png`.
+</ParamField>
+
+<ParamField path="scale_mode" type="string" default="smooth">
+  Resampling filter used when scaling sprites.
+  
+  **Values:**
+  - `"smooth"` - Lanczos3 resampling; high quality (default)
+  - `"fast"` - Nearest-neighbor; crisp pixel art, no blurring
+</ParamField>
+
+#### Example: Multi-resolution output
+
+```toml
+# High density (Retina, 2x)
+[[variants]]
+scale      = 2.0
+suffix     = "@2x"
+scale_mode = "smooth"
+
+# Standard density (1x)
+[[variants]]
+scale      = 1.0
+suffix     = "@1x"
+scale_mode = "smooth"
+
+# Low density (0.5x)
+[[variants]]
+scale      = 0.5
+suffix     = "@0.5x"
+scale_mode = "smooth"
+```
+
+This generates:
+- `atlas@2x.png` and `atlas@2x.json` (2048×2048)
+- `atlas@1x.png` and `atlas@1x.json` (1024×1024)
+- `atlas@0.5x.png` and `atlas@0.5x.json` (512×512)
+
+### [[sprite_overrides]]
+
+Per-sprite metadata overrides. Each `[[sprite_overrides]]` block customizes settings for a specific sprite.
+
+<ParamField path="id" type="string" required>
+  Sprite ID: relative path without extension, forward-slash separated.
+  
+  Example: For file `sprites/characters/player.png`, the ID is `"characters/player"`.
+</ParamField>
+
+<ParamField path="pivot" type="object">
+  Custom pivot point for this sprite. Format: `{ x = float, y = float }` where 0.0 is top/left and 1.0 is bottom/right.
+</ParamField>
+
+<ParamField path="nine_patch" type="object">
+  Nine-patch border widths in source pixels. Format: `{ top = int, right = int, bottom = int, left = int }`.
+  
+  Defines stretchable regions for UI elements like buttons and panels.
+</ParamField>
+
+#### Example: Sprite overrides
+
+```toml
+# Player sprite with centered pivot
+[[sprite_overrides]]
+id    = "characters/player"
+pivot = { x = 0.5, y = 0.5 }
+
+# Enemy sprite with bottom-center pivot
+[[sprite_overrides]]
+id    = "characters/enemy"
+pivot = { x = 0.5, y = 1.0 }
+
+# UI button with nine-patch borders
+[[sprite_overrides]]
+id         = "ui/button"
+pivot      = { x = 0.5, y = 0.5 }
+nine_patch = { top = 8, right = 8, bottom = 8, left = 8 }
+
+# Dialog panel with asymmetric nine-patch
+[[sprite_overrides]]
+id         = "ui/panel"
+nine_patch = { top = 16, right = 16, bottom = 24, left = 16 }
+```
+
+### excludes
+
+<ParamField path="excludes" type="array">
+  Array of glob patterns to exclude from packing. Matches against sprite IDs.
+  
+  Example:
+  ```toml
+  excludes = ["temp/**", "**/draft_*"]
+  ```
+</ParamField>
+
+## Complete example
+
+Here's a production-ready configuration with all major features:
+
+```toml game-atlas.fpsheet
+[meta]
+version = "1"
+
+# Input from multiple directories
+[[sources]]
+path   = "assets/sprites/characters"
+filter = "**/*.png"
+
+[[sources]]
+path   = "assets/sprites/ui"
+filter = "**/*.png"
+
+[[sources]]
+path   = "assets/sprites/effects"
+filter = "**/*.png"
+
+# Optimize layout for mobile
+[layout]
+max_width       = 2048
+max_height      = 2048
+size_constraint = "pot"       # Power of two for GPU compatibility
+force_square    = true         # Square atlas for some engines
+allow_rotation  = true
+pack_mode       = "best"       # Densest packing
+border_padding  = 2
+shape_padding   = 2
+
+# Aggressive optimization
+[sprites]
+trim_mode       = "trim"
+trim_threshold  = 5            # Trim nearly-transparent pixels
+trim_margin     = 0
+extrude         = 1            # Prevent texture bleeding
+detect_aliases  = true         # Deduplicate identical sprites
+default_pivot   = { x = 0.5, y = 0.5 }
+
+# Optimized output
+[output]
+name                = "game-atlas"
+directory           = "dist/assets/"
+texture_format      = "webp"
+pixel_format        = "RGBA8888"
+data_format         = "json_hash"
+quality             = 90
+premultiply_alpha   = false
+texture_path_prefix = "assets/"
+
+# MaxRects algorithm
+[algorithm]
+type      = "max_rects"
+heuristic = "best_short_side_fit"
+
+# Multi-resolution variants
+[[variants]]
+scale      = 2.0
+suffix     = "@2x"
+scale_mode = "smooth"
+
+[[variants]]
+scale      = 1.0
+suffix     = ""
+scale_mode = "smooth"
+
+# Per-sprite customization
+[[sprite_overrides]]
+id    = "characters/player"
+pivot = { x = 0.5, y = 0.8 }
+
+[[sprite_overrides]]
+id         = "ui/button"
+pivot      = { x = 0.5, y = 0.5 }
+nine_patch = { top = 8, right = 8, bottom = 8, left = 8 }
+
+# Exclude work-in-progress assets
+excludes = [
+  "**/wip_*",
+  "temp/**"
+]
+```
+
+## TexturePacker compatibility
+
+The `.fpsheet` format is FastPack-specific TOML. TexturePacker uses its own `.tps` XML format. Settings map closely between the two tools but the file formats are not interchangeable.
+
+### Migration from TexturePacker
+
+When migrating from TexturePacker:
+
+1. Run `fastpack init` to create a starting `.fpsheet`
+2. Map your TexturePacker settings:
+   - Algorithm → `pack_mode` and `[algorithm]`
+   - Size Constraints → `size_constraint`
+   - Trim Mode → `trim_mode`
+   - Extrude → `extrude`
+3. Test the output and iterate on settings
+
+## See also
+
+- [fastpack init](/api/init) - Generate a project file
+- [fastpack pack](/api/pack) - Use project files with pack command
+- [fastpack watch](/api/watch) - Use project files with watch mode
